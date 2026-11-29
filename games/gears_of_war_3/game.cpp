@@ -229,7 +229,7 @@ namespace game
         (void)startAddress;
         (void)startContext;
         (void)entry;
-        return "worker";
+        return nullptr;
     }
 
     void AfterImageLoad()
