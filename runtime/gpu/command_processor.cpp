@@ -115,11 +115,11 @@ namespace
 
     void NotifyGpuProgress()
     {
-        g_gpuProgress.fetch_add(1);
-        if (g_gpuProgressWaiters.load() != 0)
+        g_gpuProgress.fetch_add(1, std::memory_order_release);
+        if (g_gpuProgressWaiters.load(std::memory_order_acquire) != 0)
         {
             std::lock_guard guard{ g_gpuProgressMutex };
-            g_gpuProgressCondition.notify_all();
+            g_gpuProgressCondition.notify_one();
         }
     }
 

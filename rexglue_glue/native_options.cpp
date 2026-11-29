@@ -52,7 +52,7 @@ REXCVAR_DEFINE_DOUBLE(xnative_auto_hdr_shoulder_power, 2.5,
                       "Auto HDR highlight shoulder exponent")
     .range(1.0, 10.0);
 
-REXCVAR_DEFINE_STRING(xnative_anti_aliasing, REX_PLATFORM_ANDROID ? "none" : "smaa",
+REXCVAR_DEFINE_STRING(xnative_anti_aliasing, REX_PLATFORM_ANDROID ? "off" : "smaa",
                       "Xcompiler/Graphics/Anti-Aliasing",
                       "Anti-aliasing: off, fxaa, smaa, deferred MSAA, or even-factor SSAA")
     // `spatial` remains loadable as a deprecated compatibility alias. It is
@@ -63,7 +63,7 @@ REXCVAR_DEFINE_STRING(xnative_anti_aliasing, REX_PLATFORM_ANDROID ? "none" : "sm
 REXCVAR_DEFINE_BOOL(xnative_anti_aliasing_unified, false,
                     "Xcompiler/Graphics/Anti-Aliasing/Compatibility",
                     "Canonical unified anti-aliasing selection has replaced legacy split values");
-REXCVAR_DEFINE_STRING(xnative_smaa_quality, "high", "Xcompiler/Graphics/Anti-Aliasing",
+REXCVAR_DEFINE_STRING(xnative_smaa_quality, "low", "Xcompiler/Graphics/Anti-Aliasing",
                       "SMAA 1x preset: low, medium, high, or ultra")
     .allowed({"low", "medium", "high", "ultra"});
 
@@ -72,9 +72,9 @@ namespace {
 std::mutex g_anti_aliasing_controller_mutex;
 std::atomic<bool> g_anti_aliasing_controller_initialized{false};
 std::atomic<rex::graphics::xnative::AntiAliasingMode>
-    g_configured_anti_aliasing_mode{rex::graphics::xnative::AntiAliasingMode::kSmaa};
+    g_configured_anti_aliasing_mode{rex::graphics::xnative::AntiAliasingMode::kOff};
 std::atomic<rex::graphics::xnative::AntiAliasingMode>
-    g_active_anti_aliasing_mode{rex::graphics::xnative::AntiAliasingMode::kSmaa};
+    g_active_anti_aliasing_mode{rex::graphics::xnative::AntiAliasingMode::kOff};
 std::mutex g_hdr_controller_mutex;
 std::atomic<bool> g_hdr_controller_initialized{false};
 std::atomic<rex::graphics::xnative::HdrMode> g_configured_hdr_mode{
