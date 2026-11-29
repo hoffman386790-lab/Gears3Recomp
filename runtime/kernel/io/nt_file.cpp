@@ -1,3 +1,8 @@
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <cstring>
 // NT file layer (NtCreateFile, NtReadFile, ...). UnleashedRecomp hooked Sonic's XAPI file
 // functions by address and left these as stubs; in the title the XAPI layer runs recompiled and calls
 // them. Structures and status codes follow Xenia (xboxkrnl_io.cc, xboxkrnl_io_info.cc).
@@ -172,6 +177,9 @@ namespace
         std::filesystem::path path;
         std::fstream stream;
     std::vector<char> ioBuf;
+    const uint8_t* mappedData = nullptr;
+    size_t mappedSize = 0;
+    ~FileHandle() { if (mappedData && mappedSize) munmap((void*)mappedData, mappedSize); }
         bool isDirectory = false;
         uint64_t position = 0;
         // One read or write at a time: each is a seek and then a transfer on the same stream, and
@@ -467,8 +475,12 @@ uint32_t NtCreateFile(be<uint32_t>* fileHandle, uint32_t desiredAccess, XOBJECT_
             information = !exists ? FILE_CREATED : (disposition == FILE_SUPERSEDE ? FILE_SUPERSEDED : FILE_OVERWRITTEN);
         }
         if (!write) {
-            file->ioBuf.resize(2 * 1024 * 1024);
-            file->stream.rdbuf()->pubsetbuf(file->ioBuf.data(), file->ioBuf.size());
+            int fd = open(path.c_str(), O_RDONLY); struct stat st{};
+            if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0) {
+                void* ptr = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+                if (ptr != MAP_FAILED) { madvise(ptr, st.st_size, MADV_WILLNEED | MADV_SEQUENTIAL); file->mappedData = (const uint8_t*)ptr; file->mappedSize = st.st_size; }
+            }
+            if (fd >= 0) close(fd);
         }
         file->stream.open(path, std::ios::binary | std::ios::in | (write ? std::ios::out : std::ios::openmode{}));
         if (!file->stream.is_open())
@@ -515,8 +527,9 @@ uint32_t NtReadFile(uint32_t fileHandle, uint32_t eventHandle, uint32_t apcRouti
     // The read may go straight from the kernel into the buffer, and a syscall that meets a page
     // Xenia's GPU write-protects fails instead of faulting: fire those watches first.
     xportgpu::PrepareHostWrite(g_memory.MapVirtual(buffer), length);
-    file->stream.read((char*)buffer, length);
-    const uint32_t read = uint32_t(file->stream.gcount());
+    uint32_t read = 0;
+    if (file->mappedData) { if (offset < file->mappedSize) { read = std::min<uint64_t>(length, file->mappedSize - offset); std::memcpy(buffer, file->mappedData + offset, read); } }
+    else { file->stream.read((char*)buffer, length); read = uint32_t(file->stream.gcount()); }
     file->position = offset + read;
 
     if (read == 0 && length != 0)
@@ -550,8 +563,9 @@ uint32_t NtReadFileScatter(uint32_t fileHandle, uint32_t eventHandle, uint32_t a
     {
         const uint32_t chunk = std::min<uint32_t>(0x1000, length - total);
         xportgpu::PrepareHostWrite(segments[i], chunk);
-        file->stream.read((char*)g_memory.Translate(segments[i]), chunk);
-        const uint32_t read = uint32_t(file->stream.gcount());
+        uint32_t read = 0;
+        if (file->mappedData) { if (offset + total < file->mappedSize) { read = std::min<uint64_t>(chunk, file->mappedSize - (offset + total)); std::memcpy(g_memory.Translate(segments[i]), file->mappedData + offset + total, read); } }
+        else { file->stream.read((char*)g_memory.Translate(segments[i]), chunk); read = uint32_t(file->stream.gcount()); }
         total += read;
         if (read < chunk)
             break;
