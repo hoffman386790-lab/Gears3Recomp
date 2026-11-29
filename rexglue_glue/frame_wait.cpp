@@ -41,7 +41,7 @@ PPC_FUNC(XD3D_QueryFrameSlot) {
     PPC_STORE_U32(out + 8, pending);
   }
   if (pending >= 2 && REXCVAR_GET(xport_frame_wait_sleep)) {
-    std::this_thread::sleep_for(std::chrono::microseconds(250));
+    std::this_thread::sleep_for(std::chrono::microseconds(850));
   }
 }
 #endif
