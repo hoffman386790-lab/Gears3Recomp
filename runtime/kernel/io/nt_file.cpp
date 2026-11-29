@@ -478,7 +478,7 @@ uint32_t NtCreateFile(be<uint32_t>* fileHandle, uint32_t desiredAccess, XOBJECT_
             int fd = open(path.c_str(), O_RDONLY); struct stat st{};
             if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0) {
                 void* ptr = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-                if (ptr != MAP_FAILED) { madvise(ptr, st.st_size, MADV_RANDOM); file->mappedData = (const uint8_t*)ptr; file->mappedSize = st.st_size; }
+                if (ptr != MAP_FAILED) { madvise(ptr, st.st_size, st.st_size > 10*1024*1024 ? (MADV_WILLNEED | MADV_SEQUENTIAL) : MADV_RANDOM); file->mappedData = (const uint8_t*)ptr; file->mappedSize = st.st_size; }
             }
             if (fd >= 0) close(fd);
         }
