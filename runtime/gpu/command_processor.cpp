@@ -1,3 +1,5 @@
+#include <sched.h>
+#include <unistd.h>
 // fake GPU for the headless phases. The game's statically linked D3D writes PM4 packets
 // into a ring buffer, kicks the GPU through CP_RB_WPTR and then waits for the GPU's answers:
 // the ring read pointer written back to memory, fences written by EVENT_WRITE_SHD / MEM_WRITE,
@@ -190,6 +192,7 @@ namespace
     public:
         void InitializeRingBuffer(uint32_t address, uint32_t sizeLog2)
         {
+    cpu_set_t cpuset; CPU_ZERO(&cpuset); for (int c = 4; c <= 7; ++c) CPU_SET(c, &cpuset); sched_setaffinity(0, sizeof(cpuset), &cpuset);
             std::lock_guard guard{ m_mutex };
             m_ringBase = address & 0x1FFFFFFF;
             m_ringSize = (1u << (sizeLog2 + 3)) / 4;
@@ -1021,7 +1024,7 @@ PPC_FUNC(XD3D_GpuWaitCheck)
     static const std::chrono::microseconds timeout = []
     {
         const char* value = getenv("XPORT_D3D_WAIT_US");
-        const auto us = std::chrono::microseconds(value ? atoi(value) : 250);
+        const auto us = std::chrono::microseconds(value ? atoi(value) : 450);
         LOGF("D3D waits sleep up to {} us between GPU progress (XPORT_D3D_WAIT_US; 0 spins)", us.count());
         return us;
     }();
