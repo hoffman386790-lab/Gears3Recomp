@@ -192,7 +192,15 @@ namespace
     public:
         void InitializeRingBuffer(uint32_t address, uint32_t sizeLog2)
         {
-    cpu_set_t cpuset; CPU_ZERO(&cpuset); for (int c = 4; c <= 7; ++c) CPU_SET(c, &cpuset); sched_setaffinity(0, sizeof(cpuset), &cpuset);
+    cpu_set_t cpuset; CPU_ZERO(&cpuset);
+    int n = sysconf(_SC_NPROCESSORS_CONF);
+    long max_f = 0, freqs[32] = {0};
+    for (int i = 0; i < n && i < 32; ++i) {
+        char path[96]; snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
+        if (FILE* f = fopen(path, "r")) { fscanf(f, "%ld", &freqs[i]); fclose(f); if (freqs[i] > max_f) max_f = freqs[i]; }
+    }
+    for (int i = 0; i < n && i < 32; ++i) if (freqs[i] >= max_f * 7 / 10) CPU_SET(i, &cpuset);
+    if (CPU_COUNT(&cpuset) > 0) sched_setaffinity(0, sizeof(cpuset), &cpuset);
             std::lock_guard guard{ m_mutex };
             m_ringBase = address & 0x1FFFFFFF;
             m_ringSize = (1u << (sizeLog2 + 3)) / 4;
