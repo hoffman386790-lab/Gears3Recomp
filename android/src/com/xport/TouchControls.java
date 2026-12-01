@@ -73,7 +73,7 @@ public class TouchControls extends View {
 
     private final ArrayList<Button> buttons = new ArrayList<>();
     private final Stick leftStick = new Stick();
-    private final Stick rightStick = new Stick();
+    private final Stick rightStick = new Stick(); private float camSens = 1.35f, adsSens = 0.80f; private int weaponPtr = -1; private float wStartX, wStartY; private int swipeBit = 0; private long swipeUntil = 0;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -306,7 +306,7 @@ public class TouchControls extends View {
                 if (button != null && button.pointer < 0) {
                     button.pointer = pointer;
                     if (haptics) {
-                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); if ((button.bits == RIGHT_TRIGGER || button.bits == LEFT_TRIGGER) && rightStick.pointer < 0) { rightStick.pointer = pointer; rightStick.x = rightStick.originX = x; rightStick.y = rightStick.originY = y; } else if ((button.bits == DPAD_UP || button.bits == DPAD_DOWN || button.bits == DPAD_LEFT || button.bits == DPAD_RIGHT) && weaponPtr < 0) { weaponPtr = pointer; wStartX = x; wStartY = y; }
                     }
                 } else {
                     Stick stick = x < getWidth() * 0.5f ? leftStick : rightStick;
@@ -320,7 +320,7 @@ public class TouchControls extends View {
             }
             case MotionEvent.ACTION_MOVE:
                 for (int i = 0; i < event.getPointerCount(); ++i) {
-                    int pointer = event.getPointerId(i);
+                    int pointer = event.getPointerId(i); if (pointer == weaponPtr) { float dx = event.getX(i) - wStartX, dy = event.getY(i) - wStartY; if (Math.abs(dx) > 18f * density || Math.abs(dy) > 18f * density) { swipeBit = (Math.abs(dx) > Math.abs(dy)) ? (dx > 0 ? DPAD_RIGHT : DPAD_LEFT) : (dy > 0 ? DPAD_DOWN : DPAD_UP); swipeUntil = android.os.SystemClock.uptimeMillis() + 140; wStartX = event.getX(i); wStartY = event.getY(i); } }
                     for (Stick stick : new Stick[] {leftStick, rightStick}) {
                         if (stick.pointer != pointer) {
                             continue;
@@ -355,7 +355,7 @@ public class TouchControls extends View {
                         leftStick.pointer = -1;
                     }
                     if (rightStick.pointer == pointer) {
-                        rightStick.pointer = -1;
+                        rightStick.pointer = -1; if (weaponPtr == pointer) weaponPtr = -1;
                     }
                 }
                 break;
@@ -375,7 +375,7 @@ public class TouchControls extends View {
             }
         }
         int lx = Math.round(leftStick.valueX() * 32767), ly = Math.round(leftStick.valueY() * 32767);
-        int rx = Math.round(rightStick.valueX() * 32767), ry = Math.round(rightStick.valueY() * 32767);
+        if (swipeBit != 0 && android.os.SystemClock.uptimeMillis() < swipeUntil) bits = (bits & ~(DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT)) | swipeBit; else swipeBit = 0; float s = ((bits & LEFT_TRIGGER) != 0) ? adsSens : camSens; int rx = Math.round(clamp(rightStick.valueX() * s) * 32767), ry = Math.round(clamp(rightStick.valueY() * s) * 32767);
         boolean changed = bits != lastButtons || lx != lastLX || ly != lastLY || rx != lastRX
                 || ry != lastRY;
         if (!changed) {
