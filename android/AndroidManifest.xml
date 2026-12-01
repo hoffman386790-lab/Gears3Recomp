@@ -14,7 +14,7 @@
         android:icon="@mipmap/ic_launcher"
         android:appCategory="game"
         android:isGame="true"
-        android:debuggable="true"
+        android:debuggable="false"
         android:extractNativeLibs="true"
         android:hasCode="true">
         <activity

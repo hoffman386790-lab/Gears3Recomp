@@ -53,7 +53,8 @@ elseif (ANDROID)
     # Dimensity 8300 (Cortex-A715 + A510): each atomic read-modify-write calls a __aarch64_ldadd*/
     # cas* helper that tests for LSE at run time. Tuned for the A715. Floating-point semantics are
     # the same either way.
-    add_compile_options(-O3 -march=armv8.2-a+dotprod+fp16+crypto -mno-outline-atomics -fomit-frame-pointer -funroll-loops)
+    add_compile_options(-O3 -march=armv8.2-a+dotprod+fp16+crypto -mtune=cortex-x4 -moutline-atomics -fomit-frame-pointer -funroll-loops -flto=thin)
+        add_link_options(-flto=thin -Wl,--lto-O3)
 endif()
 
 # Recompiled game code (XenonRecomp output). Regenerate with tools/recompile.bat.
@@ -62,7 +63,7 @@ file(GLOB XPORT_PPC_SOURCES CONFIGURE_DEPENDS ${XPORT_PPC_ROOT}/ppc_recomp.*.cpp
 add_library(xportppc STATIC ${XPORT_PPC_SOURCES} ${XPORT_PPC_ROOT}/ppc_func_mapping.cpp)
 # Same flags UnleashedRecomp uses for its recompiled library: the generated code type-puns
 # through PPCRegister and relies on strict IEEE behaviour.
-target_compile_options(xportppc PRIVATE -O3 -fno-strict-aliasing ${XPORT_FP_STRICT})
+target_compile_options(xportppc PRIVATE -O3 -march=armv8.2-a+dotprod+fp16+crypto -mtune=cortex-x4 -moutline-atomics -fomit-frame-pointer -fno-strict-aliasing -flto=thin ${XPORT_FP_STRICT})
 target_include_directories(xportppc PUBLIC ${XPORT_PPC_ROOT} ${XENON_THIRDPARTY}/simde)
 # guest_mmio.h first: it redefines PPC_MM_STORE_U32 to forward the APU register writes.
 target_precompile_headers(xportppc PRIVATE ${XPORT_RUNTIME_ROOT}/apu/guest_mmio.h ${XPORT_PPC_ROOT}/ppc_recomp_shared.h)

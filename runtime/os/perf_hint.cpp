@@ -83,7 +83,7 @@ namespace
         {
             const char* value = getenv("XPORT_ADPF_TARGET_MS");
             const double ms = value ? atof(value) : 0.0;
-            return int64_t((ms >= 8.0 && ms <= 100.0 ? ms : 28.0) * 1e6);
+            return int64_t((ms >= 8.0 && ms <= 100.0 ? ms : 30.0) * 1e6);
         }();
         return s_target;
     }

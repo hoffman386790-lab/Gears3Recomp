@@ -127,7 +127,7 @@ jobs:
       - name: Build native Android libraries (POCO F6 Cortex-X4)
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-          CMAKE_BUILD_PARALLEL_LEVEL: "4"
+          CMAKE_BUILD_PARALLEL_LEVEL: "2"
         run: |
           export PATH="$ANDROID_HOME/cmake/3.31.6/bin:$PATH"
           ./tools/build-android.sh xport xportapp
