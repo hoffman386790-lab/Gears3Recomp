@@ -852,7 +852,7 @@ public class MainActivity extends Activity {
         fps.setTag(fpsBg);
         fps.setVisibility(View.GONE);
 
-        root.addView(surface);
+        root.addView(surface); if (root.getChildCount() > 1) { root.bringChildToFront(root.getChildAt(0)); root.bringChildToFront(root.getChildAt(0)); }
         root.addView(text);
         FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
