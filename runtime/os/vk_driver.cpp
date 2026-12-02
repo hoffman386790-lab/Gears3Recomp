@@ -124,10 +124,17 @@ namespace
     void NoConformance()
     {
         const char* tuDebug = getenv("TU_DEBUG");
-        if (!tuDebug || !*tuDebug)
-            setenv("TU_DEBUG", "noconform", 1);
-        else if (!strstr(tuDebug, "noconform"))
-            setenv("TU_DEBUG", (std::string(tuDebug) + ",noconform").c_str(), 1);
+        std::string debugVal = tuDebug ? tuDebug : "";
+        if (debugVal.find("noconform") == std::string::npos)
+        {
+            debugVal = debugVal.empty() ? "noconform" : debugVal + ",noconform";
+        }
+        if (debugVal.find("gpl") == std::string::npos)
+        {
+            debugVal += ",gpl";
+        }
+        setenv("TU_DEBUG", debugVal.c_str(), 1);
+        setenv("TU_MAX_THREADS", "2", 1);
     }
 }
 

@@ -58,7 +58,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_xport_MainActivity_nativeStart(JNIEnv
     setenv("XNATIVE_CVARS",
            "xnative_merge_up_max=64,"
            "xnative_merge_indexed_draws=true,"
-           "xnative_early_fragment_tests=false,"
+           "xnative_early_fragment_tests=true,"
            "xnative_fs_relaxed_precision=false,"
            "xnative_lazy_resolves=true,"
            "xnative_resolve_swap=true,"

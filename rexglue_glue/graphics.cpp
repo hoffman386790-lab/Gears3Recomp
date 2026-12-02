@@ -414,6 +414,10 @@ bool Initialize(uint8_t* guest_base, uint8_t* physical_base) {
     StartupStep("presentation setup failed");
     return false;
   }
+  // Limit background shader compilation threads to 2 cores to avoid CPU saturation and crashes on Adreno 735 with Turnip
+  setenv("REX_SHADER_THREADS", "2", 1);
+  setenv("OMP_NUM_THREADS", "2", 1);
+
   // Persistent pipeline cache next to the saves (on the phone: the app's files directory), so
   // pipelines are not compiled again on every launch.
   {
