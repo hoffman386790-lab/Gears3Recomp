@@ -127,10 +127,6 @@ public class TouchControls extends View {
         buttons.add(new Button("L3", LEFT_THUMB, 0.31f, 0.14f, 22, gray));
         buttons.add(new Button("BACK", BACK, 0.44f, 0.08f, 21, gray));
         buttons.add(new Button("START", START, 0.56f, 0.08f, 21, gray));
-        buttons.add(new Button("▲", DPAD_UP, 0.06f, 0.42f, 19, gray));
-        buttons.add(new Button("▼", DPAD_DOWN, 0.06f, 0.60f, 19, gray));
-        buttons.add(new Button("◄", DPAD_LEFT, 0.025f, 0.51f, 19, gray));
-        buttons.add(new Button("►", DPAD_RIGHT, 0.095f, 0.51f, 19, gray));
         rightStick.follow = true;
         editToggleX = getWidth() * 0.50f;
         editToggleY = getHeight() * 0.035f;
@@ -306,14 +302,31 @@ public class TouchControls extends View {
                 if (button != null && button.pointer < 0) {
                     button.pointer = pointer;
                     if (haptics) {
-                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); if ((button.bits == RIGHT_TRIGGER || button.bits == LEFT_TRIGGER) && rightStick.pointer < 0) { rightStick.pointer = pointer; rightStick.x = rightStick.originX = x; rightStick.y = rightStick.originY = y; } else if ((button.bits == DPAD_UP || button.bits == DPAD_DOWN || button.bits == DPAD_LEFT || button.bits == DPAD_RIGHT) && weaponPtr < 0) { weaponPtr = pointer; wStartX = x; wStartY = y; }
+                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        if ((button.bits == RIGHT_TRIGGER || button.bits == LEFT_TRIGGER) && rightStick.pointer < 0) {
+                            rightStick.pointer = pointer;
+                            rightStick.x = rightStick.originX = x;
+                            rightStick.y = rightStick.originY = y;
+                        }
                     }
                 } else {
-                    Stick stick = x < getWidth() * 0.5f ? leftStick : rightStick;
-                    if (stick.pointer < 0) {
-                        stick.pointer = pointer;
-                        stick.originX = stick.x = x;
-                        stick.originY = stick.y = y;
+                    if (x < getWidth() * 0.45f) {
+                        if (leftStick.pointer < 0) {
+                            leftStick.pointer = pointer;
+                            leftStick.originX = leftStick.x = x;
+                            leftStick.originY = leftStick.y = y;
+                        }
+                    } else {
+                        if (weaponPtr < 0) {
+                            weaponPtr = pointer;
+                            wStartX = x;
+                            wStartY = y;
+                        }
+                        if (rightStick.pointer < 0) {
+                            rightStick.pointer = pointer;
+                            rightStick.x = rightStick.originX = x;
+                            rightStick.y = rightStick.originY = y;
+                        }
                     }
                 }
                 break;
@@ -355,7 +368,10 @@ public class TouchControls extends View {
                         leftStick.pointer = -1;
                     }
                     if (rightStick.pointer == pointer) {
-                        rightStick.pointer = -1; if (weaponPtr == pointer) weaponPtr = -1;
+                        rightStick.pointer = -1;
+                    }
+                    if (weaponPtr == pointer) {
+                        weaponPtr = -1;
                     }
                 }
                 break;

@@ -1226,6 +1226,8 @@ public class MainActivity extends Activity {
         float d = getResources().getDisplayMetrics().density;
         int pad = (int)(12 * d);
 
+        final android.content.SharedPreferences prefs = getSharedPreferences("xport_quick_prefs", MODE_PRIVATE);
+
         TextView gearBtn = new TextView(this);
         gearBtn.setText("⚙");
         gearBtn.setTextSize(15f);
@@ -1233,9 +1235,64 @@ public class MainActivity extends Activity {
         gearBtn.setGravity(Gravity.CENTER);
         gearBtn.setBackground(makePill(0x5514161C, 0x44FFFFFF, 18));
         FrameLayout.LayoutParams gearLp = new FrameLayout.LayoutParams((int)(36 * d), (int)(36 * d));
-        gearLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        gearLp.topMargin = (int)(10 * d);
-        gearBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { toggleQuickMenu(true); } });
+        
+        float savedX = prefs.getFloat("gear_x", -1f);
+        float savedY = prefs.getFloat("gear_y", -1f);
+        
+        if (savedX != -1f && savedY != -1f) {
+            gearLp.gravity = Gravity.TOP | Gravity.LEFT;
+            gearLp.leftMargin = 0;
+            gearLp.topMargin = 0;
+            gearBtn.setX(savedX);
+            gearBtn.setY(savedY);
+        } else {
+            gearLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            gearLp.topMargin = (int)(10 * d);
+        }
+
+        gearBtn.setOnTouchListener(new View.OnTouchListener() {
+            private float dX, dY;
+            private float startX, startY;
+            private boolean isDragging = false;
+            private static final int CLICK_THRESH = 10;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        dX = v.getX() - event.getRawX();
+                        dY = v.getY() - event.getRawY();
+                        startX = event.getRawX();
+                        startY = event.getRawY();
+                        isDragging = false;
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        float newX = event.getRawX() + dX;
+                        float newY = event.getRawY() + dY;
+                        
+                        if (Math.abs(event.getRawX() - startX) > CLICK_THRESH || Math.abs(event.getRawY() - startY) > CLICK_THRESH) {
+                            isDragging = true;
+                        }
+                        
+                        v.setX(newX);
+                        v.setY(newY);
+                        return true;
+
+                    case MotionEvent.ACTION_UP:
+                        if (!isDragging) {
+                            toggleQuickMenu(true);
+                        } else {
+                            prefs.edit()
+                                .putFloat("gear_x", v.getX())
+                                .putFloat("gear_y", v.getY())
+                                .apply();
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
 
         quickBackdrop = new FrameLayout(this);
         quickBackdrop.setBackgroundColor(0x880B0D11);
