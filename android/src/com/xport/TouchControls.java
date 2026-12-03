@@ -333,7 +333,7 @@ public class TouchControls extends View {
             }
             case MotionEvent.ACTION_MOVE:
                 for (int i = 0; i < event.getPointerCount(); ++i) {
-                    int pointer = event.getPointerId(i); if (pointer == weaponPtr) { float dx = event.getX(i) - wStartX, dy = event.getY(i) - wStartY; if (Math.abs(dx) > 18f * density || Math.abs(dy) > 18f * density) { swipeBit = (Math.abs(dx) > Math.abs(dy)) ? (dx > 0 ? DPAD_RIGHT : DPAD_LEFT) : (dy > 0 ? DPAD_DOWN : DPAD_UP); swipeUntil = android.os.SystemClock.uptimeMillis() + 140; wStartX = event.getX(i); wStartY = event.getY(i); } }
+                    int pointer = event.getPointerId(i); if (pointer == weaponPtr) { float dx = event.getX(i) - wStartX, dy = event.getY(i) - wStartY; if (Math.abs(dx) > 42f * density || Math.abs(dy) > 42f * density) { swipeBit = (Math.abs(dx) > Math.abs(dy)) ? (dx > 0 ? DPAD_RIGHT : DPAD_LEFT) : (dy > 0 ? DPAD_DOWN : DPAD_UP); swipeUntil = android.os.SystemClock.uptimeMillis() + 140; weaponPtr = -1; } }
                     for (Stick stick : new Stick[] {leftStick, rightStick}) {
                         if (stick.pointer != pointer) {
                             continue;
