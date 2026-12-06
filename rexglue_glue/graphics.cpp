@@ -276,7 +276,7 @@ void PresentationSwitchThread(std::string directory) {
   rex::cvar::SetFlagByName("xnative_async_pipelines", "true");
   rex::cvar::SetFlagByName("xnative_async_pipeline_frame_wait_us", "0");
   rex::cvar::SetFlagByName("xport_resolution_quality", "rendimiento");
-    rex::cvar::SetFlagByName("xport_frame_limit", "30");
+    rex::cvar::SetFlagByName("xport_frame_limit", "60");
   rex::cvar::SetFlagByName("vulkan_pacer_refresh_lock", "false");
   rex::cvar::SetFlagByName("xnative_store_op_none", "false");
   rex::cvar::SetFlagByName("xnative_batch_attachment_barriers", "true");
