@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <algorithm>
@@ -422,11 +423,55 @@ bool Initialize(uint8_t* guest_base, uint8_t* physical_base) {
   // pipelines are not compiled again on every launch.
   {
     const char* save_dir = getenv("XPORT_SAVE_DIR");
+#ifdef __ANDROID__
+    const std::filesystem::path cache_root = "/data/data/com.xport.gears_of_war_3/files/native-cache";
+    std::error_code error;
+    if (!std::filesystem::exists(cache_root, error) || std::filesystem::is_empty(cache_root, error) ||
+        !std::filesystem::exists(cache_root.parent_path() / "xnative-shaders", error) ||
+        std::filesystem::is_empty(cache_root.parent_path() / "xnative-shaders", error)) {
+      std::filesystem::create_directories(cache_root, error);
+      std::filesystem::create_directories(cache_root.parent_path() / "xnative-shaders", error);
+      if (save_dir && *save_dir) {
+        std::filesystem::path old_root = std::filesystem::path(save_dir).parent_path();
+        std::filesystem::copy(old_root / "native-cache", cache_root,
+                              std::filesystem::copy_options::recursive |
+                                  std::filesystem::copy_options::skip_existing,
+                              error);
+        std::filesystem::copy(old_root / "xnative-shaders",
+                              cache_root.parent_path() / "xnative-shaders",
+                              std::filesystem::copy_options::recursive |
+                                  std::filesystem::copy_options::skip_existing,
+                              error);
+      }
+      std::filesystem::copy("/sdcard/AAAA GEARS 3/xnative-shaders",
+                            cache_root.parent_path() / "xnative-shaders",
+                            std::filesystem::copy_options::recursive |
+                                std::filesystem::copy_options::skip_existing,
+                            error);
+    }
+    std::thread([cache_root]() {
+      auto warmup = [](const std::filesystem::path& path) {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) return;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(path, ec)) {
+          if (entry.is_regular_file(ec)) {
+            std::ifstream file(entry.path(), std::ios::binary);
+            char buffer[16384];
+            while (file.read(buffer, sizeof(buffer))) {
+            }
+          }
+        }
+      };
+      warmup(cache_root);
+      warmup(cache_root.parent_path() / "xnative-shaders");
+    }).detach();
+#else
     const std::filesystem::path cache_root =
         save_dir && *save_dir ? std::filesystem::path(save_dir).parent_path() / "native-cache"
                               : std::filesystem::path("native-cache");
     std::error_code error;
     std::filesystem::create_directories(cache_root, error);
+#endif
     state->graphics->InitializeShaderStorage(cache_root, rex::graphics::xnative::kTitleId,
                                              true);
   }
