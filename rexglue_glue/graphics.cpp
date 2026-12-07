@@ -27,6 +27,12 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
+
+#if defined(__linux__) || defined(__ANDROID__)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #define STB_IMAGE_WRITE_STATIC
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -100,13 +106,29 @@ class UiContext final : public rex::ui::WindowedAppContext {
         while (!pending_) {
           if (!timed_due_) {
             condition_.wait(lock);
-          } else if (std::chrono::steady_clock::now() >= *timed_due_) {
-            timed = std::move(timed_function_);
-            timed_function_ = nullptr;
-            timed_due_.reset();
-            break;
           } else {
-            condition_.wait_until(lock, *timed_due_);
+            auto now = std::chrono::steady_clock::now();
+            auto target = *timed_due_;
+            if (now >= target) {
+              timed = std::move(timed_function_);
+              timed_function_ = nullptr;
+              timed_due_.reset();
+              break;
+            }
+            auto sleep_target = target - std::chrono::microseconds(1500);
+            if (now < sleep_target) {
+              condition_.wait_until(lock, sleep_target);
+            } else {
+              lock.unlock();
+              while (std::chrono::steady_clock::now() < target) {
+                std::this_thread::yield();
+              }
+              lock.lock();
+              timed = std::move(timed_function_);
+              timed_function_ = nullptr;
+              timed_due_.reset();
+              break;
+            }
           }
         }
         pending_ = false;
@@ -310,7 +332,7 @@ void PresentationSwitchThread(std::string directory) {
                   ok ? "set" : "rejected");
       item.applied = wanted;
     }
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::seconds(3));
   }
 }
 
@@ -453,13 +475,41 @@ bool Initialize(uint8_t* guest_base, uint8_t* physical_base) {
       auto warmup = [](const std::filesystem::path& path) {
         std::error_code ec;
         if (!std::filesystem::exists(path, ec)) return;
+        std::vector<std::filesystem::path> paths;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(path, ec)) {
           if (entry.is_regular_file(ec)) {
-            std::ifstream file(entry.path(), std::ios::binary);
-            char buffer[16384];
-            while (file.read(buffer, sizeof(buffer))) {
-            }
+            paths.push_back(entry.path());
           }
+        }
+        if (paths.empty()) return;
+        constexpr size_t kNumThreads = 6;
+        std::vector<std::thread> workers;
+        workers.reserve(kNumThreads);
+        size_t chunk_size = (paths.size() + kNumThreads - 1) / kNumThreads;
+        for (size_t i = 0; i < kNumThreads; ++i) {
+          size_t start = i * chunk_size;
+          if (start >= paths.size()) break;
+          size_t end = std::min(start + chunk_size, paths.size());
+          workers.emplace_back([paths_sub = std::vector<std::filesystem::path>(paths.begin() + start, paths.begin() + end)]() {
+            for (const auto& p : paths_sub) {
+#if defined(__linux__) || defined(__ANDROID__)
+              int fd = open(p.c_str(), O_RDONLY);
+              if (fd != -1) {
+                posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
+                char buffer[16384];
+                while (read(fd, buffer, sizeof(buffer)) > 0) {}
+                close(fd);
+              }
+#else
+              std::ifstream file(p, std::ios::binary);
+              char buffer[16384];
+              while (file.read(buffer, sizeof(buffer))) {}
+#endif
+            }
+          });
+        }
+        for (auto& t : workers) {
+          if (t.joinable()) t.join();
         }
       };
       warmup(cache_root);

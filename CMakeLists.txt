@@ -53,7 +53,7 @@ elseif (ANDROID)
     # Dimensity 8300 (Cortex-A715 + A510): each atomic read-modify-write calls a __aarch64_ldadd*/
     # cas* helper that tests for LSE at run time. Tuned for the A715. Floating-point semantics are
     # the same either way.
-    add_compile_options(-O3 -march=armv8.2-a+dotprod+fp16+crypto -mtune=cortex-x4 -moutline-atomics -fomit-frame-pointer -funroll-loops -flto=thin)
+    add_compile_options(-O3 -march=armv8.2-a+dotprod+fp16+crypto+bf16+i8mm -mtune=cortex-x4 -moutline-atomics -fno-semantic-interposition -fomit-frame-pointer -funroll-loops -flto=thin)
         add_link_options(-flto=thin -Wl,--lto-O3)
 endif()
 
@@ -63,7 +63,7 @@ file(GLOB XPORT_PPC_SOURCES CONFIGURE_DEPENDS ${XPORT_PPC_ROOT}/ppc_recomp.*.cpp
 add_library(xportppc STATIC ${XPORT_PPC_SOURCES} ${XPORT_PPC_ROOT}/ppc_func_mapping.cpp)
 # Same flags UnleashedRecomp uses for its recompiled library: the generated code type-puns
 # through PPCRegister and relies on strict IEEE behaviour.
-target_compile_options(xportppc PRIVATE -O3 -march=armv8.2-a+dotprod+fp16+crypto -mtune=cortex-x4 -moutline-atomics -fomit-frame-pointer -fno-strict-aliasing -flto=thin ${XPORT_FP_STRICT})
+target_compile_options(xportppc PRIVATE -O3 -march=armv8.2-a+dotprod+fp16+crypto+bf16+i8mm -mtune=cortex-x4 -moutline-atomics -fno-semantic-interposition -fomit-frame-pointer -fno-strict-aliasing -flto=thin ${XPORT_FP_STRICT})
 target_include_directories(xportppc PUBLIC ${XPORT_PPC_ROOT} ${XENON_THIRDPARTY}/simde)
 # guest_mmio.h first: it redefines PPC_MM_STORE_U32 to forward the APU register writes.
 target_precompile_headers(xportppc PRIVATE ${XPORT_RUNTIME_ROOT}/apu/guest_mmio.h ${XPORT_PPC_ROOT}/ppc_recomp_shared.h)
@@ -87,6 +87,7 @@ add_library(xportdeps STATIC
     ${XENON_THIRDPARTY}/fmt/src/format.cc
     ${XENON_THIRDPARTY}/xxHash/xxhash.c
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/o1heap/o1heap/o1heap.c)
+target_compile_options(xportdeps PRIVATE -O3 -march=armv8.2-a+dotprod+fp16+crypto+bf16+i8mm -mtune=cortex-x4 -moutline-atomics -fno-semantic-interposition -fomit-frame-pointer -flto=thin)
 target_include_directories(xportdeps
     PUBLIC
         ${XENON_UTILS_ROOT}
@@ -172,12 +173,12 @@ if (ANDROID)
     target_link_libraries(xportapp PRIVATE -Wl,--whole-archive rex_xd3dhooks -Wl,--no-whole-archive
         -Wl,--start-group ${REX_LIBRARIES} -Wl,--end-group)
     target_precompile_headers(xportapp PRIVATE ${XPORT_RUNTIME_ROOT}/stdafx.h)
-    target_compile_options(xportapp PRIVATE -O3)
+    target_compile_options(xportapp PRIVATE -O3 -march=armv8.2-a+dotprod+fp16+crypto+bf16+i8mm -mtune=cortex-x4 -moutline-atomics -fno-semantic-interposition -fomit-frame-pointer -flto=thin)
     # The recompiled functions are weak (PPC_WEAK_FUNC) and every function of a shared library can
     # be interposed by default, so ~28,700 of them, 22,840 guest functions among them, were called
     # through PLT stubs (GOT load + indirect branch on every guest call). Nothing interposes this
     # library: bind its function references to its own definitions so they become direct calls.
-    target_link_options(xportapp PRIVATE -Wl,-Bsymbolic-functions -Wl,--gc-sections -O3)
+    target_link_options(xportapp PRIVATE -Wl,-Bsymbolic-functions -Wl,--gc-sections -O3 -flto=thin -Wl,--lto-O3)
 endif()
 # Debug info for the runtime only (the recompiled library would be enormous): crash offsets
 # printed by runtime/os/crash.cpp are symbolized with llvm-symbolizer.

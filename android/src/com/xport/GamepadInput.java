@@ -81,15 +81,27 @@ final class GamepadInput {
         InputDevice device = event.getDevice();
         lx = stick(event, device, MotionEvent.AXIS_X);
         ly = -stick(event, device, MotionEvent.AXIS_Y);
-        boolean zStick = device == null
-                || (device.getMotionRange(MotionEvent.AXIS_Z) != null
-                        && device.getMotionRange(MotionEvent.AXIS_RZ) != null);
-        rx = stick(event, device, zStick ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX);
-        ry = -stick(event, device, zStick ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY);
+        boolean hasZ = device != null && device.getMotionRange(MotionEvent.AXIS_Z) != null;
+        boolean hasRx = device != null && device.getMotionRange(MotionEvent.AXIS_RX) != null;
+        boolean hasRz = device != null && device.getMotionRange(MotionEvent.AXIS_RZ) != null;
+        boolean hasRy = device != null && device.getMotionRange(MotionEvent.AXIS_RY) != null;
+
+        int rightXAxis = MotionEvent.AXIS_Z;
+        int rightYAxis = MotionEvent.AXIS_RZ;
+        if (!hasZ && hasRx) {
+            rightXAxis = MotionEvent.AXIS_RX;
+            rightYAxis = hasRy ? MotionEvent.AXIS_RY : MotionEvent.AXIS_Z;
+        } else if (hasZ && !hasRz && hasRx) {
+            rightXAxis = MotionEvent.AXIS_RX;
+            rightYAxis = MotionEvent.AXIS_Z;
+        }
+
+        rx = stick(event, device, rightXAxis);
+        ry = -stick(event, device, rightYAxis);
         axisLeftTrigger = trigger(Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
-                event.getAxisValue(MotionEvent.AXIS_BRAKE)));
+                Math.max(event.getAxisValue(MotionEvent.AXIS_BRAKE), event.getAxisValue(MotionEvent.AXIS_THROTTLE))));
         axisRightTrigger = trigger(Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
-                event.getAxisValue(MotionEvent.AXIS_GAS)));
+                Math.max(event.getAxisValue(MotionEvent.AXIS_GAS), event.getAxisValue(MotionEvent.AXIS_RUDDER))));
         float hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X);
         float hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
         hatButtons = (hatX < -0.5f ? TouchControls.DPAD_LEFT : 0)
@@ -119,11 +131,13 @@ final class GamepadInput {
     private static int stick(MotionEvent event, InputDevice device, int axis) {
         float value = event.getAxisValue(axis);
         InputDevice.MotionRange range = device != null ? device.getMotionRange(axis, event.getSource()) : null;
-        float flat = range != null ? range.getFlat() : 0;
+        float flat = range != null ? Math.max(range.getFlat(), 0.05f) : 0.08f;
         if (Math.abs(value) <= flat) {
             return 0;
         }
-        return Math.round(Math.max(-1, Math.min(1, value)) * 32767);
+        float sign = Math.signum(value);
+        float adjusted = (Math.abs(value) - flat) / (1.0f - flat);
+        return Math.round(sign * Math.max(0, Math.min(1, adjusted)) * 32767);
     }
 
     private static int trigger(float value) {

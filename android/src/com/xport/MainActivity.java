@@ -613,7 +613,16 @@ public class MainActivity extends Activity {
     
     private static native void nativeInitRumble();
 
+    private static int lastLeftMotor = -1;
+    private static int lastRightMotor = -1;
+
     public static void setGamepadRumble(int leftMotor, int rightMotor) {
+        if (leftMotor == lastLeftMotor && rightMotor == lastRightMotor) {
+            return;
+        }
+        lastLeftMotor = leftMotor;
+        lastRightMotor = rightMotor;
+
         launcherVibrate(leftMotor, rightMotor);
         if (true) return;
         launcherVibrate(leftMotor, rightMotor);
@@ -991,6 +1000,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        hideSystemBars();
         if (started) {
             nativeSetBackground(false);
             startCounters();
@@ -1105,8 +1115,8 @@ public class MainActivity extends Activity {
             fps.setTextColor(color);
             return;
         }
-        // CPU, memory and battery change slowly, and reading them is not free: every 2 s.
-        if (counterTick++ % 4 == 0) {
+        // CPU, memory and battery change slowly, and reading them is not free: every 4 s.
+        if (counterTick++ % 8 == 0) {
             counterSystem = readSystemCounters();
         }
         String frame = rate <= 0.1f ? "-- ms" : String.format(java.util.Locale.ROOT,

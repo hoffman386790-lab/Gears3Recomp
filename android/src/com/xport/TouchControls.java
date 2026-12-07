@@ -73,7 +73,7 @@ public class TouchControls extends View {
 
     private final ArrayList<Button> buttons = new ArrayList<>();
     private final Stick leftStick = new Stick();
-    private final Stick rightStick = new Stick(); private float camSens = 1.35f, adsSens = 0.80f; private int weaponPtr = -1; private float wStartX, wStartY; private int swipeBit = 0; private long swipeUntil = 0;
+    private final Stick rightStick = new Stick(); private float camSens = 1.35f, adsSens = 0.80f; private float smoothRx = 0f, smoothRy = 0f; private static final float DEADZONE = 0.12f; private static final float LERP_FACTOR = 0.35f; private int weaponPtr = -1; private float wStartX, wStartY; private int swipeBit = 0; private long swipeUntil = 0;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -391,7 +391,23 @@ public class TouchControls extends View {
             }
         }
         int lx = Math.round(leftStick.valueX() * 32767), ly = Math.round(leftStick.valueY() * 32767);
-        if (swipeBit != 0 && android.os.SystemClock.uptimeMillis() < swipeUntil) bits = (bits & ~(DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT)) | swipeBit; else swipeBit = 0; float s = ((bits & LEFT_TRIGGER) != 0) ? adsSens : camSens; int rx = Math.round(clamp(rightStick.valueX() * s) * 32767), ry = Math.round(clamp(rightStick.valueY() * s) * 32767);
+        if (swipeBit != 0 && android.os.SystemClock.uptimeMillis() < swipeUntil) bits = (bits & ~(DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT)) | swipeBit; else swipeBit = 0; 
+        float s = ((bits & LEFT_TRIGGER) != 0) ? adsSens : camSens; 
+        float rawRx = rightStick.valueX();
+        float rawRy = rightStick.valueY();
+        float rDist = (float) Math.hypot(rawRx, rawRy);
+        if (rDist < DEADZONE) {
+            rawRx = 0f;
+            rawRy = 0f;
+        } else {
+            float normDist = (rDist - DEADZONE) / (1.0f - DEADZONE);
+            float curvedDist = normDist * normDist * normDist;
+            rawRx = (rawRx / rDist) * curvedDist;
+            rawRy = (rawRy / rDist) * curvedDist;
+        }
+        smoothRx += (rawRx - smoothRx) * LERP_FACTOR;
+        smoothRy += (rawRy - smoothRy) * LERP_FACTOR;
+        int rx = Math.round(clamp(smoothRx * s) * 32767), ry = Math.round(clamp(smoothRy * s) * 32767);
         boolean changed = bits != lastButtons || lx != lastLX || ly != lastLY || rx != lastRX
                 || ry != lastRY;
         if (!changed) {
