@@ -299,10 +299,10 @@ namespace
         switch (role)
         {
         case Role::Main:
+        case Role::Render:
+        case Role::Worker: return &layout.allBig;
         case Role::PrimeShared:
         case Role::RecorderPrime: return &layout.primeOnly; // PlacementThread follows ApplyMain's fallback
-        case Role::Render: return &layout.renderOnly;
-        case Role::Worker: return &layout.allBig;
         case Role::Recorder:
         case Role::Audio:
         case Role::Big: return &layout.big;

@@ -115,7 +115,7 @@ class UiContext final : public rex::ui::WindowedAppContext {
               timed_due_.reset();
               break;
             }
-            auto sleep_target = target - std::chrono::microseconds(1500);
+            auto sleep_target = target - std::chrono::microseconds(450);
             if (now < sleep_target) {
               condition_.wait_until(lock, sleep_target);
             } else {
