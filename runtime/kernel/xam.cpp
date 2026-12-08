@@ -686,6 +686,21 @@ uint32_t XamInputGetState(uint32_t userIndex, uint32_t flags, XAMINPUT_STATE* st
     static std::atomic<uint32_t> s_packet;
     const os::touch_pad::State pad = os::touch_pad::Get();
     memset(state, 0, sizeof(*state));
+
+    auto apply_curve = [](int16_t val) -> int16_t {
+        if (val == 0) return 0;
+        float norm = float(val) / 32767.0f;
+        if (norm > 1.0f) norm = 1.0f;
+        if (norm < -1.0f) norm = -1.0f;
+        float abs_norm = std::abs(norm);
+        // Light exponential/cubic curve: 70% linear + 30% cubic for smooth center precision
+        float curved = abs_norm * (0.7f + 0.3f * abs_norm * abs_norm);
+        float result = (norm < 0.0f ? -curved : curved) * 32767.0f;
+        if (result > 32767.0f) return 32767;
+        if (result < -32768.0f) return -32768;
+        return static_cast<int16_t>(result);
+    };
+
     // The struct's fields are plain integers in guest (big-endian) order.
     state->dwPacketNumber = ByteSwap(uint32_t(++s_packet));
     state->Gamepad.wButtons = ByteSwap(uint16_t(pad.buttons | AutoPressButtons()));
@@ -693,8 +708,8 @@ uint32_t XamInputGetState(uint32_t userIndex, uint32_t flags, XAMINPUT_STATE* st
     state->Gamepad.bRightTrigger = pad.rightTrigger;
     state->Gamepad.sThumbLX = ByteSwap(pad.thumbLX);
     state->Gamepad.sThumbLY = ByteSwap(pad.thumbLY);
-    state->Gamepad.sThumbRX = ByteSwap(pad.thumbRX);
-    state->Gamepad.sThumbRY = ByteSwap(pad.thumbRY);
+    state->Gamepad.sThumbRX = ByteSwap(apply_curve(pad.thumbRX));
+    state->Gamepad.sThumbRY = ByteSwap(apply_curve(pad.thumbRY));
     return ERROR_SUCCESS;
 }
 
