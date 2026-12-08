@@ -23,8 +23,12 @@ class NativePipelineCompiler {
  public:
   using Compile = std::function<Result()>;
   explicit NativePipelineCompiler(size_t capacity, std::function<void()> idle = {})
-      : capacity_(std::max<size_t>(capacity, 1)), idle_(std::move(idle)),
-        thread_([this] { Run(); }) {}
+      : capacity_(std::max<size_t>(capacity, 1)), idle_(std::move(idle)) {
+    threads_.reserve(4);
+    for (int i = 0; i < 4; ++i) {
+      threads_.emplace_back([this] { Run(); });
+    }
+  }
   ~NativePipelineCompiler() { Stop(); }
   NativePipelineCompiler(const NativePipelineCompiler&) = delete;
   NativePipelineCompiler& operator=(const NativePipelineCompiler&) = delete;
@@ -131,7 +135,7 @@ class NativePipelineCompiler {
   }
   void WaitUntilIdle() {
     std::unique_lock lock(mutex_);
-    changed_.wait(lock, [this] { return !active_ && queue_.empty(); });
+    changed_.wait(lock, [this] { return active_count_ == 0 && queue_.empty(); });
   }
   void Stop() {
     {
@@ -140,9 +144,12 @@ class NativePipelineCompiler {
       queue_.clear();
       changed_.notify_all();
     }
-    if (thread_.joinable()) {
-      thread_.join();
+    for (auto& thread : threads_) {
+      if (thread.joinable()) {
+        thread.join();
+      }
     }
+    threads_.clear();
   }
 
  private:
@@ -160,7 +167,7 @@ class NativePipelineCompiler {
       const Key key = queue_.front();
       queue_.pop_front();
       const auto job = jobs_.at(key);
-      active_ = true;
+      ++active_count_;
       lock.unlock();
       Result result{};
       try {
@@ -172,17 +179,17 @@ class NativePipelineCompiler {
       lock.lock();
       job->result = std::move(result);
       job->compile = {};
-      active_ = false;
+      --active_count_;
       changed_.notify_all();
-      if (!stopping_ && queue_.empty() && idle_) {
-        active_ = true;
+      if (!stopping_ && queue_.empty() && idle_ && active_count_ == 0) {
+        ++active_count_;
         lock.unlock();
         try {
           idle_();
         } catch (...) {
         }
         lock.lock();
-        active_ = false;
+        --active_count_;
         changed_.notify_all();
       }
     }
@@ -193,10 +200,10 @@ class NativePipelineCompiler {
   mutable std::mutex mutex_;
   std::condition_variable changed_;
   bool stopping_ = false;
-  bool active_ = false;
+  size_t active_count_ = 0;
   std::deque<Key> queue_;
   std::unordered_map<Key, std::shared_ptr<Job>, Hash> jobs_;
-  std::thread thread_;
+  std::vector<std::thread> threads_;
 };
 
 }  // namespace rex::graphics::xnative
